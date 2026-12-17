@@ -14,6 +14,7 @@ public static class ScriptHost
 {
     sealed class ScriptLoadContext : AssemblyLoadContext
     {
+        static readonly Assembly s_engine = typeof(ScriptHost).Assembly;
         readonly AssemblyDependencyResolver _resolver;
 
         public ScriptLoadContext(string mainAssemblyPath) : base("EpisodeScripts", isCollectible: true)
@@ -21,8 +22,9 @@ public static class ScriptHost
 
         protected override Assembly? Load(AssemblyName name)
         {
-            // Share the engine assembly with the default context so types match.
-            if (name.Name == "EpisodeEngine.Core") return null;
+            // hostfxr loads EpisodeEngine.Core into its own isolated context, not the default one.
+            // Hand that exact instance to scripts so PlayBehaviour and friends are the same types.
+            if (name.Name == s_engine.GetName().Name) return s_engine;
             var path = _resolver.ResolveAssemblyToPath(name);
             return path is null ? null : LoadFromAssemblyPath(path);
         }
@@ -40,12 +42,16 @@ public static class ScriptHost
         try
         {
             var path = Marshal.PtrToStringUni(pathUtf16);
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return 1;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                Debug.LogError("LoadScripts: file not found: " + path);
+                return 1;
+            }
 
             EpisodeRuntime.EndPlay();
             UnloadScripts();
 
-            var context = new ScriptLoadContext(path);
+            var context = new ScriptLoadContext(Path.GetFullPath(path));
             using var stream = new MemoryStream(File.ReadAllBytes(path));
             s_scripts = context.LoadFromStream(stream);
             s_context = context;
@@ -64,10 +70,18 @@ public static class ScriptHost
         try
         {
             var typeName = Marshal.PtrToStringUni(typeNameUtf16);
-            if (string.IsNullOrEmpty(typeName) || s_scripts is null) return -1;
+            if (string.IsNullOrEmpty(typeName) || s_scripts is null)
+            {
+                Debug.LogError("SpawnScript: no type name or no scripts loaded.");
+                return -1;
+            }
 
-            var type = s_scripts.GetType(typeName, throwOnError: false);
-            if (type is null || !typeof(PlayBehaviour).IsAssignableFrom(type) || type.IsAbstract) return -2;
+            var type = s_scripts.GetType(typeName, throwOnError: true)!;
+            if (!typeof(PlayBehaviour).IsAssignableFrom(type) || type.IsAbstract)
+            {
+                Debug.LogError($"SpawnScript: {typeName} is not a concrete PlayBehaviour.");
+                return -2;
+            }
 
             var go = new GameObject(type.Name);
             go.AddComponent(type);
