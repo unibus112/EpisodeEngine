@@ -31,3 +31,11 @@ jobs:
         run: cmake -S . -B build
       - name: Build
         run: cmake --build build --config Debug
+      - name: Build sample scripts
+        run: dotnet build samples/Scripts -c Release -o build/scripts
+      - name: Smoke test (C++ host to CoreCLR to C# script)
+        shell: pwsh
+        run: |
+          build/apps/sandbox/Debug/sandbox.exe build/scripts/GameScripts.dll Rotate --headless --frames 5 *>&1 | Tee-Object -FilePath smoke.log
+          if ($LASTEXITCODE -ne 0) { throw "sandbox exited with code $LASTEXITCODE" }
+          if (-not (Select-String -Path smoke.log -Pattern 'Rotate: rotating at 90' -Quiet)) { throw 'Rotate.Start log line not found' }
