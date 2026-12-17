@@ -16,6 +16,7 @@ public:
     ~DotNetHost() { Shutdown(); }
 
     // managedDir must contain EpisodeEngine.Core.dll and EpisodeEngine.Core.runtimeconfig.json.
+    // Passes the native scene function table (NativeApi) to the managed side.
     bool Initialize(const std::filesystem::path& managedDir);
     bool LoadScripts(const std::filesystem::path& scriptsDll);
     bool SpawnScript(const std::wstring& typeName);
@@ -28,7 +29,7 @@ public:
     const std::string& LastError() const { return m_error; }
 
 private:
-    using InitFn = int (*)();
+    using InitFn = int (*)(const void*);
     using PathFn = int (*)(const wchar_t*);
     using VoidFn = void (*)();
     using TickFn = void (*)(float);

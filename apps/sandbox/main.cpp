@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "episode/DotNetHost.hpp"
+#include "episode/NativeScene.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <GLES3/gl3.h>
@@ -88,6 +89,7 @@ static int RunHeadless(const std::vector<std::string>& positional, int frames) {
     }
     host.BeginPlay();
     for (int i = 0; i < frames; ++i) host.Tick(1.0f / 60.0f);
+    episode::GlobalScene().Dump();
     host.EndPlay();
     host.Shutdown();
     SDL_Log("Headless run finished (%d frames)", frames);

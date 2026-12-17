@@ -33,8 +33,21 @@ public static class ScriptHost
     static ScriptLoadContext? s_context;
     static Assembly? s_scripts;
 
+    /// <param name="nativeApi">Pointer to the host's episode::NativeApi function table (may be null).</param>
     [UnmanagedCallersOnly]
-    public static int Initialize() => 0;
+    public static unsafe int Initialize(IntPtr nativeApi)
+    {
+        try
+        {
+            if (nativeApi != IntPtr.Zero) NativeBridge.Attach(*(NativeApi*)nativeApi);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"Initialize failed: {e}");
+            return -1;
+        }
+    }
 
     [UnmanagedCallersOnly]
     public static int LoadScripts(IntPtr pathUtf16)

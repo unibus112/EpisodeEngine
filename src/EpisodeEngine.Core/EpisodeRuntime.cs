@@ -88,6 +88,7 @@ public static class EpisodeRuntime
         foreach (var c in go.ComponentsSnapshot())
             if (c is not Transform) go.DetachAndDestroy(c);
         go.transform.parent = null;
+        go.transform.ReleaseNative();
         go.transform.IsDestroyed = true;
         go.IsDestroyed = true;
         s_objects.Remove(go);

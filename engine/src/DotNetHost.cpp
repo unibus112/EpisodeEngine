@@ -1,5 +1,7 @@
 #include "episode/DotNetHost.hpp"
 
+#include "episode/NativeScene.hpp"
+
 #ifdef _WIN32
 
 #define WIN32_LEAN_AND_MEAN
@@ -146,7 +148,7 @@ bool DotNetHost::Initialize(const std::filesystem::path& managedDir) {
         return false;
     }
 
-    if (m_initialize() != 0) {
+    if (m_initialize(GetNativeApi()) != 0) {
         m_error = "Managed ScriptHost.Initialize failed.";
         return false;
     }
