@@ -2,30 +2,30 @@ namespace EpisodeEngine;
 
 public static class Time
 {
-    static float s_timeScale = 1f;
+    public static float timeScale { get; set; } = 1f;
+    public static float fixedDeltaTime { get; set; } = 0.02f;
+    public static float maximumDeltaTime { get; set; } = 1f / 3f;
 
     public static float deltaTime { get; private set; }
     public static float unscaledDeltaTime { get; private set; }
     public static float time { get; private set; }
     public static float unscaledTime { get; private set; }
-    public static float fixedDeltaTime { get; set; } = 0.02f;
+    public static float fixedTime { get; private set; }
     public static int frameCount { get; private set; }
+
     public static float realtimeSinceStartup => unscaledTime;
+    public static float smoothDeltaTime => deltaTime;
 
-    public static float timeScale
+    internal static void Advance(float realDelta)
     {
-        get => s_timeScale;
-        set => s_timeScale = value < 0f ? 0f : value;
-    }
-
-    internal static void Advance(float dt)
-    {
-        unscaledDeltaTime = dt;
-        deltaTime = dt * s_timeScale;
-        unscaledTime += dt;
+        unscaledDeltaTime = Mathf.Min(Mathf.Max(realDelta, 0f), maximumDeltaTime);
+        deltaTime = unscaledDeltaTime * timeScale;
         time += deltaTime;
+        unscaledTime += unscaledDeltaTime;
         frameCount++;
     }
+
+    internal static void AdvanceFixed() => fixedTime += fixedDeltaTime;
 
     internal static void Reset()
     {
@@ -33,6 +33,7 @@ public static class Time
         unscaledDeltaTime = 0f;
         time = 0f;
         unscaledTime = 0f;
+        fixedTime = 0f;
         frameCount = 0;
     }
 }

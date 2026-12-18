@@ -2,11 +2,8 @@ using System;
 
 namespace EpisodeEngine;
 
-public struct Vector2 : IEquatable<Vector2>
+public struct Vector2 : IEquatable<Vector2>, IFormattable
 {
-    public const float kEpsilon = 0.00001F;
-    public const float kEpsilonNormalSqrt = 1e-15F;
-
     public float x;
     public float y;
 
@@ -18,15 +15,7 @@ public struct Vector2 : IEquatable<Vector2>
 
     public float this[int index]
     {
-        get
-        {
-            switch (index)
-            {
-                case 0: return x;
-                case 1: return y;
-                default: throw new IndexOutOfRangeException("Invalid Vector2 index!");
-            }
-        }
+        get => index switch { 0 => x, 1 => y, _ => throw new IndexOutOfRangeException("Invalid Vector2 index!") };
         set
         {
             switch (index)
@@ -38,17 +27,23 @@ public struct Vector2 : IEquatable<Vector2>
         }
     }
 
-    public static Vector2 zero => new Vector2(0f, 0f);
-    public static Vector2 one => new Vector2(1f, 1f);
-    public static Vector2 up => new Vector2(0f, 1f);
-    public static Vector2 down => new Vector2(0f, -1f);
-    public static Vector2 left => new Vector2(-1f, 0f);
-    public static Vector2 right => new Vector2(1f, 0f);
-    public static Vector2 positiveInfinity => new Vector2(float.PositiveInfinity, float.PositiveInfinity);
-    public static Vector2 negativeInfinity => new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+    public void Set(float newX, float newY)
+    {
+        x = newX;
+        y = newY;
+    }
 
+    public static Vector2 zero => new(0f, 0f);
+    public static Vector2 one => new(1f, 1f);
+    public static Vector2 up => new(0f, 1f);
+    public static Vector2 down => new(0f, -1f);
+    public static Vector2 left => new(-1f, 0f);
+    public static Vector2 right => new(1f, 0f);
+    public static Vector2 positiveInfinity => new(float.PositiveInfinity, float.PositiveInfinity);
+    public static Vector2 negativeInfinity => new(float.NegativeInfinity, float.NegativeInfinity);
+
+    public float magnitude => MathF.Sqrt(x * x + y * y);
     public float sqrMagnitude => x * x + y * y;
-    public float magnitude => Mathf.Sqrt(x * x + y * y);
 
     public Vector2 normalized
     {
@@ -60,25 +55,11 @@ public struct Vector2 : IEquatable<Vector2>
         }
     }
 
-    public void Set(float newX, float newY)
-    {
-        x = newX;
-        y = newY;
-    }
-
     public void Normalize()
     {
-        float mag = magnitude;
-        if (mag > kEpsilon)
-        {
-            x /= mag;
-            y /= mag;
-        }
-        else
-        {
-            x = 0f;
-            y = 0f;
-        }
+        float m = magnitude;
+        if (m > 1e-5f) this = this / m;
+        else this = zero;
     }
 
     public void Scale(Vector2 scale)
@@ -87,26 +68,26 @@ public struct Vector2 : IEquatable<Vector2>
         y *= scale.y;
     }
 
-    public static Vector2 Scale(Vector2 a, Vector2 b) => new Vector2(a.x * b.x, a.y * b.y);
+    public static Vector2 operator +(Vector2 a, Vector2 b) => new(a.x + b.x, a.y + b.y);
+    public static Vector2 operator -(Vector2 a, Vector2 b) => new(a.x - b.x, a.y - b.y);
+    public static Vector2 operator -(Vector2 a) => new(-a.x, -a.y);
+    public static Vector2 operator *(Vector2 a, float d) => new(a.x * d, a.y * d);
+    public static Vector2 operator *(float d, Vector2 a) => new(a.x * d, a.y * d);
+    public static Vector2 operator /(Vector2 a, float d) => new(a.x / d, a.y / d);
+    public static bool operator ==(Vector2 lhs, Vector2 rhs) => (lhs - rhs).sqrMagnitude < 9.99999944E-11f;
+    public static bool operator !=(Vector2 lhs, Vector2 rhs) => !(lhs == rhs);
 
-    public static Vector2 Lerp(Vector2 a, Vector2 b, float t)
-    {
-        t = Mathf.Clamp01(t);
-        return new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-    }
+    public static implicit operator Vector2(Vector3 v) => new(v.x, v.y);
+    public static implicit operator Vector3(Vector2 v) => new(v.x, v.y, 0f);
 
-    public static Vector2 LerpUnclamped(Vector2 a, Vector2 b, float t)
-        => new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-
-    public static Vector2 MoveTowards(Vector2 current, Vector2 target, float maxDistanceDelta)
-    {
-        float toX = target.x - current.x;
-        float toY = target.y - current.y;
-        float sqDist = toX * toX + toY * toY;
-        if (sqDist == 0f || (maxDistanceDelta >= 0f && sqDist <= maxDistanceDelta * maxDistanceDelta)) return target;
-        float dist = Mathf.Sqrt(sqDist);
-        return new Vector2(current.x + toX / dist * maxDistanceDelta, current.y + toY / dist * maxDistanceDelta);
-    }
+    public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
+    public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
+    public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => LerpUnclamped(a, b, Mathf.Clamp01(t));
+    public static Vector2 LerpUnclamped(Vector2 a, Vector2 b, float t) => new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    public static Vector2 Scale(Vector2 a, Vector2 b) => new(a.x * b.x, a.y * b.y);
+    public static Vector2 Min(Vector2 a, Vector2 b) => new(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y));
+    public static Vector2 Max(Vector2 a, Vector2 b) => new(Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+    public static Vector2 Perpendicular(Vector2 inDirection) => new(-inDirection.y, inDirection.x);
 
     public static Vector2 Reflect(Vector2 inDirection, Vector2 inNormal)
     {
@@ -114,71 +95,49 @@ public struct Vector2 : IEquatable<Vector2>
         return new Vector2(factor * inNormal.x + inDirection.x, factor * inNormal.y + inDirection.y);
     }
 
-    public static Vector2 Perpendicular(Vector2 inDirection) => new Vector2(-inDirection.y, inDirection.x);
+    public static Vector2 MoveTowards(Vector2 current, Vector2 target, float maxDistanceDelta)
+    {
+        var to = target - current;
+        float dist = to.magnitude;
+        if (dist <= maxDistanceDelta || dist < float.Epsilon) return target;
+        return current + to / dist * maxDistanceDelta;
+    }
 
-    public static float Dot(Vector2 lhs, Vector2 rhs) => lhs.x * rhs.x + lhs.y * rhs.y;
+    public static Vector2 ClampMagnitude(Vector2 v, float maxLength)
+    {
+        float sqr = v.sqrMagnitude;
+        if (sqr > maxLength * maxLength)
+        {
+            float m = MathF.Sqrt(sqr);
+            return new Vector2(v.x / m * maxLength, v.y / m * maxLength);
+        }
+        return v;
+    }
 
     public static float Angle(Vector2 from, Vector2 to)
     {
-        float denominator = Mathf.Sqrt(from.sqrMagnitude * to.sqrMagnitude);
-        if (denominator < kEpsilonNormalSqrt) return 0f;
-        float dot = Mathf.Clamp(Dot(from, to) / denominator, -1f, 1f);
-        return (float)Math.Acos(dot) * Mathf.Rad2Deg;
+        float denom = MathF.Sqrt(from.sqrMagnitude * to.sqrMagnitude);
+        if (denom < 1e-15f) return 0f;
+        float dot = Mathf.Clamp(Dot(from, to) / denom, -1f, 1f);
+        return MathF.Acos(dot) * Mathf.Rad2Deg;
     }
 
     public static float SignedAngle(Vector2 from, Vector2 to)
     {
-        float unsignedAngle = Angle(from, to);
+        float unsigned = Angle(from, to);
         float sign = Mathf.Sign(from.x * to.y - from.y * to.x);
-        return unsignedAngle * sign;
+        return unsigned * sign;
     }
 
-    public static float Distance(Vector2 a, Vector2 b)
-    {
-        float dx = a.x - b.x;
-        float dy = a.y - b.y;
-        return Mathf.Sqrt(dx * dx + dy * dy);
-    }
-
-    public static Vector2 ClampMagnitude(Vector2 vector, float maxLength)
-    {
-        float sqr = vector.sqrMagnitude;
-        if (sqr > maxLength * maxLength)
-        {
-            float mag = Mathf.Sqrt(sqr);
-            return new Vector2(vector.x / mag * maxLength, vector.y / mag * maxLength);
-        }
-        return vector;
-    }
-
-    public static float SqrMagnitude(Vector2 a) => a.x * a.x + a.y * a.y;
-    public static Vector2 Min(Vector2 lhs, Vector2 rhs) => new Vector2(Mathf.Min(lhs.x, rhs.x), Mathf.Min(lhs.y, rhs.y));
-    public static Vector2 Max(Vector2 lhs, Vector2 rhs) => new Vector2(Mathf.Max(lhs.x, rhs.x), Mathf.Max(lhs.y, rhs.y));
-
-    public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
-    public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
-    public static Vector2 operator *(Vector2 a, Vector2 b) => new Vector2(a.x * b.x, a.y * b.y);
-    public static Vector2 operator /(Vector2 a, Vector2 b) => new Vector2(a.x / b.x, a.y / b.y);
-    public static Vector2 operator -(Vector2 a) => new Vector2(-a.x, -a.y);
-    public static Vector2 operator *(Vector2 a, float d) => new Vector2(a.x * d, a.y * d);
-    public static Vector2 operator *(float d, Vector2 a) => new Vector2(a.x * d, a.y * d);
-    public static Vector2 operator /(Vector2 a, float d) => new Vector2(a.x / d, a.y / d);
-
-    public static bool operator ==(Vector2 lhs, Vector2 rhs)
-    {
-        float dx = lhs.x - rhs.x;
-        float dy = lhs.y - rhs.y;
-        return dx * dx + dy * dy < kEpsilon * kEpsilon;
-    }
-
-    public static bool operator !=(Vector2 lhs, Vector2 rhs) => !(lhs == rhs);
-
-    public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
-    public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
-
-    public bool Equals(Vector2 other) => x == other.x && y == other.y;
+    public bool Equals(Vector2 other) => x.Equals(other.x) && y.Equals(other.y);
     public override bool Equals(object? obj) => obj is Vector2 other && Equals(other);
-    public override int GetHashCode() => HashCode.Combine(x, y);
-    public override string ToString() => $"({x:F2}, {y:F2})";
-    public string ToString(string format) => $"({x.ToString(format)}, {y.ToString(format)})";
+    public override int GetHashCode() => x.GetHashCode() ^ (y.GetHashCode() << 2);
+    public override string ToString() => ToString(null, null);
+    public string ToString(string? format) => ToString(format, null);
+
+    public string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        if (string.IsNullOrEmpty(format)) format = "F1";
+        return "(" + x.ToString(format, formatProvider) + ", " + y.ToString(format, formatProvider) + ")";
+    }
 }

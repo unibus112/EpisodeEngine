@@ -2,7 +2,7 @@ using System;
 
 namespace EpisodeEngine;
 
-public struct Color : IEquatable<Color>
+public struct Color : IEquatable<Color>, IFormattable
 {
     public float r;
     public float g;
@@ -25,33 +25,9 @@ public struct Color : IEquatable<Color>
         a = 1f;
     }
 
-    public static Color red => new Color(1f, 0f, 0f, 1f);
-    public static Color green => new Color(0f, 1f, 0f, 1f);
-    public static Color blue => new Color(0f, 0f, 1f, 1f);
-    public static Color white => new Color(1f, 1f, 1f, 1f);
-    public static Color black => new Color(0f, 0f, 0f, 1f);
-    public static Color yellow => new Color(1f, 0.92156863f, 0.015686275f, 1f);
-    public static Color cyan => new Color(0f, 1f, 1f, 1f);
-    public static Color magenta => new Color(1f, 0f, 1f, 1f);
-    public static Color gray => new Color(0.5f, 0.5f, 0.5f, 1f);
-    public static Color grey => new Color(0.5f, 0.5f, 0.5f, 1f);
-    public static Color clear => new Color(0f, 0f, 0f, 0f);
-
-    public float grayscale => 0.299f * r + 0.587f * g + 0.114f * b;
-
     public float this[int index]
     {
-        get
-        {
-            switch (index)
-            {
-                case 0: return r;
-                case 1: return g;
-                case 2: return b;
-                case 3: return a;
-                default: throw new IndexOutOfRangeException("Invalid Color index!");
-            }
-        }
+        get => index switch { 0 => r, 1 => g, 2 => b, 3 => a, _ => throw new IndexOutOfRangeException("Invalid Color index!") };
         set
         {
             switch (index)
@@ -65,29 +41,46 @@ public struct Color : IEquatable<Color>
         }
     }
 
-    public static Color Lerp(Color a, Color b, float t)
-    {
-        t = Mathf.Clamp01(t);
-        return new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
-    }
+    public static Color red => new(1f, 0f, 0f, 1f);
+    public static Color green => new(0f, 1f, 0f, 1f);
+    public static Color blue => new(0f, 0f, 1f, 1f);
+    public static Color white => new(1f, 1f, 1f, 1f);
+    public static Color black => new(0f, 0f, 0f, 1f);
+    public static Color yellow => new(1f, 0.92156863f, 0.015686275f, 1f);
+    public static Color cyan => new(0f, 1f, 1f, 1f);
+    public static Color magenta => new(1f, 0f, 1f, 1f);
+    public static Color gray => new(0.5f, 0.5f, 0.5f, 1f);
+    public static Color grey => new(0.5f, 0.5f, 0.5f, 1f);
+    public static Color clear => new(0f, 0f, 0f, 0f);
 
-    public static Color LerpUnclamped(Color a, Color b, float t)
-        => new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+    public float grayscale => 0.299f * r + 0.587f * g + 0.114f * b;
 
-    public static Color operator +(Color a, Color b) => new Color(a.r + b.r, a.g + b.g, a.b + b.b, a.a + b.a);
-    public static Color operator -(Color a, Color b) => new Color(a.r - b.r, a.g - b.g, a.b - b.b, a.a - b.a);
-    public static Color operator *(Color a, Color b) => new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
-    public static Color operator *(Color a, float b) => new Color(a.r * b, a.g * b, a.b * b, a.a * b);
-    public static Color operator *(float b, Color a) => new Color(a.r * b, a.g * b, a.b * b, a.a * b);
-    public static Color operator /(Color a, float b) => new Color(a.r / b, a.g / b, a.b / b, a.a / b);
-
-    public static bool operator ==(Color lhs, Color rhs)
-        => (new Vector3(lhs.r - rhs.r, lhs.g - rhs.g, lhs.b - rhs.b).sqrMagnitude + (lhs.a - rhs.a) * (lhs.a - rhs.a)) < Vector3.kEpsilon * Vector3.kEpsilon;
-
+    public static Color operator +(Color x, Color y) => new(x.r + y.r, x.g + y.g, x.b + y.b, x.a + y.a);
+    public static Color operator -(Color x, Color y) => new(x.r - y.r, x.g - y.g, x.b - y.b, x.a - y.a);
+    public static Color operator *(Color x, Color y) => new(x.r * y.r, x.g * y.g, x.b * y.b, x.a * y.a);
+    public static Color operator *(Color x, float f) => new(x.r * f, x.g * f, x.b * f, x.a * f);
+    public static Color operator *(float f, Color x) => new(x.r * f, x.g * f, x.b * f, x.a * f);
+    public static Color operator /(Color x, float f) => new(x.r / f, x.g / f, x.b / f, x.a / f);
+    public static bool operator ==(Color lhs, Color rhs) => ((Vector4)lhs - (Vector4)rhs).sqrMagnitude < 9.99999944E-11f;
     public static bool operator !=(Color lhs, Color rhs) => !(lhs == rhs);
 
-    public bool Equals(Color other) => r == other.r && g == other.g && b == other.b && a == other.a;
+    public static implicit operator Vector4(Color c) => new(c.r, c.g, c.b, c.a);
+    public static implicit operator Color(Vector4 v) => new(v.x, v.y, v.z, v.w);
+
+    public static Color Lerp(Color a, Color b, float t) => LerpUnclamped(a, b, Mathf.Clamp01(t));
+
+    public static Color LerpUnclamped(Color a, Color b, float t)
+        => new(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+
+    public bool Equals(Color other) => r.Equals(other.r) && g.Equals(other.g) && b.Equals(other.b) && a.Equals(other.a);
     public override bool Equals(object? obj) => obj is Color other && Equals(other);
-    public override int GetHashCode() => HashCode.Combine(r, g, b, a);
-    public override string ToString() => $"RGBA({r:F3}, {g:F3}, {b:F3}, {a:F3})";
+    public override int GetHashCode() => ((Vector4)this).GetHashCode();
+    public override string ToString() => ToString(null, null);
+    public string ToString(string? format) => ToString(format, null);
+
+    public string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        if (string.IsNullOrEmpty(format)) format = "F3";
+        return "RGBA(" + r.ToString(format, formatProvider) + ", " + g.ToString(format, formatProvider) + ", " + b.ToString(format, formatProvider) + ", " + a.ToString(format, formatProvider) + ")";
+    }
 }

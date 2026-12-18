@@ -2,10 +2,8 @@ using System;
 
 namespace EpisodeEngine;
 
-public struct Quaternion : IEquatable<Quaternion>
+public struct Quaternion : IEquatable<Quaternion>, IFormattable
 {
-    public const float kEpsilon = 0.000001F;
-
     public float x;
     public float y;
     public float z;
@@ -21,17 +19,7 @@ public struct Quaternion : IEquatable<Quaternion>
 
     public float this[int index]
     {
-        get
-        {
-            switch (index)
-            {
-                case 0: return x;
-                case 1: return y;
-                case 2: return z;
-                case 3: return w;
-                default: throw new IndexOutOfRangeException("Invalid Quaternion index!");
-            }
-        }
+        get => index switch { 0 => x, 1 => y, 2 => z, 3 => w, _ => throw new IndexOutOfRangeException("Invalid Quaternion index!") };
         set
         {
             switch (index)
@@ -45,8 +33,6 @@ public struct Quaternion : IEquatable<Quaternion>
         }
     }
 
-    public static Quaternion identity => new Quaternion(0f, 0f, 0f, 1f);
-
     public void Set(float newX, float newY, float newZ, float newW)
     {
         x = newX;
@@ -55,47 +41,67 @@ public struct Quaternion : IEquatable<Quaternion>
         w = newW;
     }
 
-    public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => new Quaternion(
-        lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y,
-        lhs.w * rhs.y + lhs.y * rhs.w + lhs.z * rhs.x - lhs.x * rhs.z,
-        lhs.w * rhs.z + lhs.z * rhs.w + lhs.x * rhs.y - lhs.y * rhs.x,
-        lhs.w * rhs.w - lhs.x * rhs.x - lhs.y * rhs.y - lhs.z * rhs.z);
+    public static Quaternion identity => new(0f, 0f, 0f, 1f);
 
-    public static Vector3 operator *(Quaternion rotation, Vector3 point)
+    public static Quaternion operator *(Quaternion a, Quaternion b) => new(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y + a.y * b.w + a.z * b.x - a.x * b.z,
+        a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
+
+    public static Vector3 operator *(Quaternion q, Vector3 v)
     {
-        float x2 = rotation.x * 2f;
-        float y2 = rotation.y * 2f;
-        float z2 = rotation.z * 2f;
-        float xx = rotation.x * x2;
-        float yy = rotation.y * y2;
-        float zz = rotation.z * z2;
-        float xy = rotation.x * y2;
-        float xz = rotation.x * z2;
-        float yz = rotation.y * z2;
-        float wx = rotation.w * x2;
-        float wy = rotation.w * y2;
-        float wz = rotation.w * z2;
-
+        float x2 = q.x * 2f;
+        float y2 = q.y * 2f;
+        float z2 = q.z * 2f;
+        float xx = q.x * x2;
+        float yy = q.y * y2;
+        float zz = q.z * z2;
+        float xy = q.x * y2;
+        float xz = q.x * z2;
+        float yz = q.y * z2;
+        float wx = q.w * x2;
+        float wy = q.w * y2;
+        float wz = q.w * z2;
         return new Vector3(
-            (1f - (yy + zz)) * point.x + (xy - wz) * point.y + (xz + wy) * point.z,
-            (xy + wz) * point.x + (1f - (xx + zz)) * point.y + (yz - wx) * point.z,
-            (xz - wy) * point.x + (yz + wx) * point.y + (1f - (xx + yy)) * point.z);
+            (1f - (yy + zz)) * v.x + (xy - wz) * v.y + (xz + wy) * v.z,
+            (xy + wz) * v.x + (1f - (xx + zz)) * v.y + (yz - wx) * v.z,
+            (xz - wy) * v.x + (yz + wx) * v.y + (1f - (xx + yy)) * v.z);
     }
 
-    public static bool operator ==(Quaternion lhs, Quaternion rhs) => Dot(lhs, rhs) > 1f - kEpsilon;
+    public static bool operator ==(Quaternion lhs, Quaternion rhs) => Dot(lhs, rhs) > 0.999999f;
     public static bool operator !=(Quaternion lhs, Quaternion rhs) => !(lhs == rhs);
 
     public static float Dot(Quaternion a, Quaternion b) => a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 
-    // Unity applies Euler rotations in Z, X, Y order: q = qY * qX * qZ.
+    public static Quaternion AngleAxis(float angle, Vector3 axis)
+    {
+        float m = axis.magnitude;
+        if (m < 1e-6f) return identity;
+        axis = axis / m;
+        float half = angle * Mathf.Deg2Rad * 0.5f;
+        float s = MathF.Sin(half);
+        return new Quaternion(axis.x * s, axis.y * s, axis.z * s, MathF.Cos(half));
+    }
+
+    public void ToAngleAxis(out float angle, out Vector3 axis)
+    {
+        var q = normalized;
+        float cw = Mathf.Clamp(q.w, -1f, 1f);
+        angle = 2f * MathF.Acos(cw) * Mathf.Rad2Deg;
+        float s = MathF.Sqrt(1f - cw * cw);
+        axis = s < 1e-6f ? new Vector3(1f, 0f, 0f) : new Vector3(q.x / s, q.y / s, q.z / s);
+    }
+
+    // Unity rotation order: Z, then X, then Y (degrees).
     public static Quaternion Euler(float x, float y, float z)
     {
         float hx = x * Mathf.Deg2Rad * 0.5f;
         float hy = y * Mathf.Deg2Rad * 0.5f;
         float hz = z * Mathf.Deg2Rad * 0.5f;
-        var qx = new Quaternion((float)Math.Sin(hx), 0f, 0f, (float)Math.Cos(hx));
-        var qy = new Quaternion(0f, (float)Math.Sin(hy), 0f, (float)Math.Cos(hy));
-        var qz = new Quaternion(0f, 0f, (float)Math.Sin(hz), (float)Math.Cos(hz));
+        var qx = new Quaternion(MathF.Sin(hx), 0f, 0f, MathF.Cos(hx));
+        var qy = new Quaternion(0f, MathF.Sin(hy), 0f, MathF.Cos(hy));
+        var qz = new Quaternion(0f, 0f, MathF.Sin(hz), MathF.Cos(hz));
         return qy * qx * qz;
     }
 
@@ -103,84 +109,56 @@ public struct Quaternion : IEquatable<Quaternion>
 
     public Vector3 eulerAngles
     {
-        get => ToEulerDegrees(this);
+        get => ToEuler(this);
         set => this = Euler(value);
     }
 
-    static Vector3 ToEulerDegrees(Quaternion input)
+    static float NormalizeAngle(float angle)
     {
-        var q = Normalize(input);
+        angle %= 360f;
+        if (angle < 0f) angle += 360f;
+        if (angle >= 360f) angle -= 360f;
+        return angle + 0f;
+    }
+
+    static Vector3 ToEuler(Quaternion q)
+    {
         float m12 = 2f * (q.y * q.z - q.x * q.w);
+        float m02 = 2f * (q.x * q.z + q.y * q.w);
+        float m22 = 1f - 2f * (q.x * q.x + q.y * q.y);
+        float m10 = 2f * (q.x * q.y + q.z * q.w);
+        float m11 = 1f - 2f * (q.x * q.x + q.z * q.z);
+        float m20 = 2f * (q.x * q.z - q.y * q.w);
+        float m00 = 1f - 2f * (q.y * q.y + q.z * q.z);
         float ex;
         float ey;
         float ez;
-
-        if (Mathf.Abs(m12) < 0.999999f)
+        if (MathF.Abs(m12) < 0.9999f)
         {
-            ex = (float)Math.Asin(-m12);
-            ey = (float)Math.Atan2(2f * (q.x * q.z + q.y * q.w), 1f - 2f * (q.x * q.x + q.y * q.y));
-            ez = (float)Math.Atan2(2f * (q.x * q.y + q.z * q.w), 1f - 2f * (q.x * q.x + q.z * q.z));
+            ex = MathF.Asin(-m12);
+            ey = MathF.Atan2(m02, m22);
+            ez = MathF.Atan2(m10, m11);
         }
         else
         {
-            ex = m12 < 0f ? Mathf.PI * 0.5f : -Mathf.PI * 0.5f;
-            ey = (float)Math.Atan2(-2f * (q.x * q.z - q.y * q.w), 1f - 2f * (q.y * q.y + q.z * q.z));
+            ex = m12 < 0f ? MathF.PI * 0.5f : -MathF.PI * 0.5f;
+            ey = MathF.Atan2(-m20, m00);
             ez = 0f;
         }
-
-        return new Vector3(WrapDegrees(ex * Mathf.Rad2Deg), WrapDegrees(ey * Mathf.Rad2Deg), WrapDegrees(ez * Mathf.Rad2Deg));
+        return new Vector3(NormalizeAngle(ex * Mathf.Rad2Deg), NormalizeAngle(ey * Mathf.Rad2Deg), NormalizeAngle(ez * Mathf.Rad2Deg));
     }
 
-    static float WrapDegrees(float angle)
-    {
-        if (angle < 0f) angle = angle > -1e-4f ? 0f : angle + 360f;
-        if (angle >= 360f) angle -= 360f;
-        return angle;
-    }
-
-    public static Quaternion AngleAxis(float angle, Vector3 axis)
-    {
-        var a = axis.normalized;
-        float half = angle * Mathf.Deg2Rad * 0.5f;
-        float s = (float)Math.Sin(half);
-        return new Quaternion(a.x * s, a.y * s, a.z * s, (float)Math.Cos(half));
-    }
-
-    public void ToAngleAxis(out float angle, out Vector3 axis)
-    {
-        var q = Normalize(this);
-        angle = 2f * (float)Math.Acos(Mathf.Clamp(q.w, -1f, 1f)) * Mathf.Rad2Deg;
-        float s = Mathf.Sqrt(1f - q.w * q.w);
-        axis = s < 1e-6f ? Vector3.right : new Vector3(q.x / s, q.y / s, q.z / s);
-        if (angle > 180f)
-        {
-            angle = 360f - angle;
-            axis = -axis;
-        }
-    }
-
-    public static Quaternion Inverse(Quaternion rotation)
-    {
-        float n = Dot(rotation, rotation);
-        if (n < Mathf.Epsilon) return identity;
-        return new Quaternion(-rotation.x / n, -rotation.y / n, -rotation.z / n, rotation.w / n);
-    }
-
-    public static Quaternion Normalize(Quaternion q)
-    {
-        float mag = Mathf.Sqrt(Dot(q, q));
-        if (mag < Mathf.Epsilon) return identity;
-        return new Quaternion(q.x / mag, q.y / mag, q.z / mag, q.w / mag);
-    }
-
-    public void Normalize() => this = Normalize(this);
+    public static Quaternion Inverse(Quaternion rotation) => new(-rotation.x, -rotation.y, -rotation.z, rotation.w);
 
     public Quaternion normalized => Normalize(this);
 
-    public static float Angle(Quaternion a, Quaternion b)
+    public void Normalize() => this = Normalize(this);
+
+    public static Quaternion Normalize(Quaternion q)
     {
-        float dot = Mathf.Min(Mathf.Abs(Dot(a, b)), 1f);
-        return dot > 1f - kEpsilon ? 0f : (float)Math.Acos(dot) * 2f * Mathf.Rad2Deg;
+        float n = MathF.Sqrt(Dot(q, q));
+        if (n < 1e-12f) return identity;
+        return new Quaternion(q.x / n, q.y / n, q.z / n, q.w / n);
     }
 
     public static Quaternion Lerp(Quaternion a, Quaternion b, float t) => LerpUnclamped(a, b, Mathf.Clamp01(t));
@@ -189,10 +167,10 @@ public struct Quaternion : IEquatable<Quaternion>
     {
         float sign = Dot(a, b) < 0f ? -1f : 1f;
         return Normalize(new Quaternion(
-            a.x + t * (sign * b.x - a.x),
-            a.y + t * (sign * b.y - a.y),
-            a.z + t * (sign * b.z - a.z),
-            a.w + t * (sign * b.w - a.w)));
+            a.x + (b.x * sign - a.x) * t,
+            a.y + (b.y * sign - a.y) * t,
+            a.z + (b.z * sign - a.z) * t,
+            a.w + (b.w * sign - a.w) * t));
     }
 
     public static Quaternion Slerp(Quaternion a, Quaternion b, float t) => SlerpUnclamped(a, b, Mathf.Clamp01(t));
@@ -206,14 +184,17 @@ public struct Quaternion : IEquatable<Quaternion>
             dot = -dot;
         }
         if (dot > 0.9995f) return LerpUnclamped(a, b, t);
+        float theta = MathF.Acos(dot);
+        float sin = MathF.Sin(theta);
+        float wa = MathF.Sin((1f - t) * theta) / sin;
+        float wb = MathF.Sin(t * theta) / sin;
+        return new Quaternion(a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb, a.w * wa + b.w * wb);
+    }
 
-        float theta0 = (float)Math.Acos(dot);
-        float theta = theta0 * t;
-        float sinTheta = (float)Math.Sin(theta);
-        float sinTheta0 = (float)Math.Sin(theta0);
-        float s0 = (float)Math.Cos(theta) - dot * sinTheta / sinTheta0;
-        float s1 = sinTheta / sinTheta0;
-        return new Quaternion(s0 * a.x + s1 * b.x, s0 * a.y + s1 * b.y, s0 * a.z + s1 * b.z, s0 * a.w + s1 * b.w);
+    public static float Angle(Quaternion a, Quaternion b)
+    {
+        float dot = Mathf.Min(MathF.Abs(Dot(a, b)), 1f);
+        return dot > 0.999999f ? 0f : MathF.Acos(dot) * 2f * Mathf.Rad2Deg;
     }
 
     public static Quaternion RotateTowards(Quaternion from, Quaternion to, float maxDegreesDelta)
@@ -225,60 +206,88 @@ public struct Quaternion : IEquatable<Quaternion>
 
     public static Quaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection)
     {
-        var f = fromDirection.normalized;
-        var t = toDirection.normalized;
-        float dot = Vector3.Dot(f, t);
-        if (dot > 0.999999f) return identity;
-        if (dot < -0.999999f)
+        var a = fromDirection.normalized;
+        var b = toDirection.normalized;
+        float d = Vector3.Dot(a, b);
+        if (d > 0.999999f) return identity;
+        if (d < -0.999999f)
         {
-            var axis = Vector3.Cross(Vector3.right, f);
-            if (axis.sqrMagnitude < 1e-6f) axis = Vector3.Cross(Vector3.up, f);
-            return AngleAxis(180f, axis);
+            var axis = Vector3.Cross(Vector3.right, a);
+            if (axis.sqrMagnitude < 1e-6f) axis = Vector3.Cross(Vector3.up, a);
+            return AngleAxis(180f, axis.normalized);
         }
-        var c = Vector3.Cross(f, t);
-        return Normalize(new Quaternion(c.x, c.y, c.z, 1f + dot));
+        var c = Vector3.Cross(a, b);
+        return Normalize(new Quaternion(c.x, c.y, c.z, 1f + d));
     }
+
+    public void SetFromToRotation(Vector3 fromDirection, Vector3 toDirection) => this = FromToRotation(fromDirection, toDirection);
 
     public static Quaternion LookRotation(Vector3 forward) => LookRotation(forward, Vector3.up);
 
     public static Quaternion LookRotation(Vector3 forward, Vector3 upwards)
     {
-        var f = forward.normalized;
-        if (f.sqrMagnitude < 0.5f) return identity;
-
+        float fm = forward.magnitude;
+        if (fm < 1e-6f) return identity;
+        var f = forward / fm;
         var r = Vector3.Cross(upwards, f);
-        if (r.sqrMagnitude < 1e-12f) r = Vector3.Cross(Mathf.Abs(f.y) < 0.99f ? Vector3.up : Vector3.right, f);
+        if (r.sqrMagnitude < 1e-12f)
+        {
+            r = Vector3.Cross(Vector3.right, f);
+            if (r.sqrMagnitude < 1e-12f) r = Vector3.Cross(Vector3.up, f);
+        }
         r = r.normalized;
         var u = Vector3.Cross(f, r);
+        return FromBasis(r, u, f);
+    }
 
-        float m00 = r.x, m01 = u.x, m02 = f.x;
-        float m10 = r.y, m11 = u.y, m12 = f.y;
-        float m20 = r.z, m21 = u.z, m22 = f.z;
+    public void SetLookRotation(Vector3 view) => this = LookRotation(view, Vector3.up);
+
+    public void SetLookRotation(Vector3 view, Vector3 up) => this = LookRotation(view, up);
+
+    // Rotation matrix with columns r (right), u (up), f (forward) converted to a quaternion.
+    static Quaternion FromBasis(Vector3 r, Vector3 u, Vector3 f)
+    {
+        float m00 = r.x;
+        float m10 = r.y;
+        float m20 = r.z;
+        float m01 = u.x;
+        float m11 = u.y;
+        float m21 = u.z;
+        float m02 = f.x;
+        float m12 = f.y;
+        float m22 = f.z;
         float trace = m00 + m11 + m22;
-
         if (trace > 0f)
         {
-            float s = Mathf.Sqrt(trace + 1f) * 2f;
+            float s = MathF.Sqrt(trace + 1f) * 2f;
             return new Quaternion((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s);
         }
         if (m00 > m11 && m00 > m22)
         {
-            float s = Mathf.Sqrt(1f + m00 - m11 - m22) * 2f;
+            float s = MathF.Sqrt(1f + m00 - m11 - m22) * 2f;
             return new Quaternion(0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s);
         }
         if (m11 > m22)
         {
-            float s = Mathf.Sqrt(1f + m11 - m00 - m22) * 2f;
+            float s = MathF.Sqrt(1f + m11 - m00 - m22) * 2f;
             return new Quaternion((m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s);
         }
+        else
         {
-            float s = Mathf.Sqrt(1f + m22 - m00 - m11) * 2f;
+            float s = MathF.Sqrt(1f + m22 - m00 - m11) * 2f;
             return new Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s);
         }
     }
 
-    public bool Equals(Quaternion other) => x == other.x && y == other.y && z == other.z && w == other.w;
+    public bool Equals(Quaternion other) => x.Equals(other.x) && y.Equals(other.y) && z.Equals(other.z) && w.Equals(other.w);
     public override bool Equals(object? obj) => obj is Quaternion other && Equals(other);
-    public override int GetHashCode() => HashCode.Combine(x, y, z, w);
-    public override string ToString() => $"({x:F5}, {y:F5}, {z:F5}, {w:F5})";
+    public override int GetHashCode() => x.GetHashCode() ^ (y.GetHashCode() << 2) ^ (z.GetHashCode() >> 2) ^ (w.GetHashCode() >> 1);
+    public override string ToString() => ToString(null, null);
+    public string ToString(string? format) => ToString(format, null);
+
+    public string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        if (string.IsNullOrEmpty(format)) format = "F5";
+        return "(" + x.ToString(format, formatProvider) + ", " + y.ToString(format, formatProvider) + ", " + z.ToString(format, formatProvider) + ", " + w.ToString(format, formatProvider) + ")";
+    }
 }
