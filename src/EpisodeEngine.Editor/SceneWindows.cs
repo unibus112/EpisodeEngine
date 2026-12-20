@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace EpisodeEngine.Editor;
 
 public static class Selection
@@ -57,6 +59,7 @@ public sealed class InspectorWindow : EditorWindow
         var name = go.name;
         if (EditorGUI.TextField("Name###Name" + go.GetInstanceID(), ref name)) go.name = name;
         EditorGUI.Separator();
+        EditorGUI.LabelField("Transform");
 
         var t = go.transform;
         var id = go.GetInstanceID();
@@ -67,5 +70,47 @@ public sealed class InspectorWindow : EditorWindow
         if (EditorGUI.Vector3Field("Position###Position" + id, ref position)) t.localPosition = position;
         if (EditorGUI.Vector3Field("Rotation###Rotation" + id, ref rotation)) t.localEulerAngles = rotation;
         if (EditorGUI.Vector3Field("Scale###Scale" + id, ref scale)) t.localScale = scale;
+
+        foreach (var component in go.GetComponents<Component>())
+        {
+            if (component == null || component is Transform) continue;
+            DrawComponent(component);
+            if (go == null) break;
+        }
+    }
+
+    static void DrawComponent(Component component)
+    {
+        var id = component.GetInstanceID();
+        var type = component.GetType();
+        EditorGUI.Separator();
+        EditorGUI.LabelField(type.Name);
+
+        if (component is Behaviour behaviour)
+        {
+            var enabled = behaviour.enabled;
+            if (EditorGUI.Toggle($"Enabled###Enabled{id}", ref enabled)) behaviour.enabled = enabled;
+            if (component == null) return;
+        }
+
+        if (component is MonoBehaviour)
+        {
+            for (Type? owner = type; owner != null && owner != typeof(MonoBehaviour); owner = owner.BaseType)
+            {
+                foreach (var field in owner.GetFields(BindingFlags.Instance | BindingFlags.Public |
+                             BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (field.IsInitOnly || field.IsDefined(typeof(NonSerializedAttribute), false) ||
+                        (!field.IsPublic && !field.IsDefined(typeof(SerializeFieldAttribute), false))) continue;
+                    if (field.FieldType != typeof(float)) continue;
+                    var value = (float)field.GetValue(component)!;
+                    if (EditorGUI.FloatField($"{field.Name}###Field{id}:{owner.FullName}:{field.Name}", ref value))
+                        field.SetValue(component, value);
+                }
+            }
+        }
+
+        if (EditorGUI.Button($"Remove Component###Remove{id}"))
+            EpisodeEngine.Object.DestroyImmediate(component);
     }
 }
