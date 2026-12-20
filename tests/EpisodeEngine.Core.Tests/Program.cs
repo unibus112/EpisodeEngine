@@ -14,6 +14,20 @@ sealed class Probe : PlayBehaviour
     protected override void OnDestroy() => Calls.Add("OnDestroy");
 }
 
+// Unity-style script: callbacks are declared without override.
+sealed class UnityStyleProbe : MonoBehaviour
+{
+    public static readonly List<string> Calls = new();
+
+    void Awake() => Calls.Add("Awake");
+    void OnEnable() => Calls.Add("OnEnable");
+    void Start() => Calls.Add("Start");
+    void Update() => Calls.Add("Update");
+    void LateUpdate() => Calls.Add("LateUpdate");
+    void OnDisable() => Calls.Add("OnDisable");
+    void OnDestroy() => Calls.Add("OnDestroy");
+}
+
 static class Program
 {
     static int s_failures;
@@ -29,6 +43,7 @@ static class Program
     {
         EpisodeRuntime.EndPlay();
         Probe.Calls.Clear();
+        UnityStyleProbe.Calls.Clear();
         EpisodeRuntime.BeginPlay();
     }
 
@@ -71,7 +86,15 @@ static class Program
         Check(go3 == null, "destroyed GameObject compares equal to null");
         Check(Probe.Calls.Contains("OnDestroy"), "OnDestroy called");
 
+        Begin();
+        var go4 = new GameObject("D");
+        go4.AddComponent<UnityStyleProbe>();
+        EpisodeRuntime.Tick(0.016f);
+        Check(string.Join(",", UnityStyleProbe.Calls) == "Awake,OnEnable,Start,Update,LateUpdate",
+            "MonoBehaviour: callbacks are found without override");
+
         EpisodeRuntime.EndPlay();
+        EditorTests.Run(Check);
         Console.WriteLine(s_failures == 0 ? "All tests passed" : s_failures + " test(s) failed");
         return s_failures == 0 ? 0 : 1;
     }

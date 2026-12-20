@@ -20,6 +20,9 @@ public:
     bool Initialize(const std::filesystem::path& managedDir);
     bool LoadScripts(const std::filesystem::path& scriptsDll);
     bool SpawnScript(const std::wstring& typeName);
+    // Loads an assembly into the Core load context and calls its static Connect(nint nativeApi, nint moduleApi).
+    bool LoadHostModule(const std::filesystem::path& assembly, const wchar_t* typeName,
+                        const void* nativeApi, void* moduleApi);
     void BeginPlay();
     void Tick(float deltaSeconds);
     void EndPlay();
@@ -31,6 +34,7 @@ public:
 private:
     using InitFn = int (*)(const void*);
     using PathFn = int (*)(const wchar_t*);
+    using ModuleFn = int (*)(const wchar_t*, const wchar_t*, const void*, void*);
     using VoidFn = void (*)();
     using TickFn = void (*)(float);
 
@@ -39,6 +43,7 @@ private:
     InitFn m_initialize = nullptr;
     PathFn m_loadScripts = nullptr;
     PathFn m_spawnScript = nullptr;
+    ModuleFn m_loadHostModule = nullptr;
     VoidFn m_beginPlay = nullptr;
     TickFn m_tick = nullptr;
     VoidFn m_endPlay = nullptr;

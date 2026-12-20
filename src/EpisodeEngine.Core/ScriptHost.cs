@@ -23,7 +23,7 @@ public static class ScriptHost
         protected override Assembly? Load(AssemblyName name)
         {
             // hostfxr loads EpisodeEngine.Core into its own isolated context, not the default one.
-            // Hand that exact instance to scripts so PlayBehaviour and friends are the same types.
+            // Hand that exact instance to scripts so MonoBehaviour and friends are the same types.
             if (name.Name == s_engine.GetName().Name) return s_engine;
             var path = _resolver.ResolveAssemblyToPath(name);
             return path is null ? null : LoadFromAssemblyPath(path);
@@ -90,9 +90,9 @@ public static class ScriptHost
             }
 
             var type = s_scripts.GetType(typeName, throwOnError: true)!;
-            if (!typeof(PlayBehaviour).IsAssignableFrom(type) || type.IsAbstract)
+            if (!typeof(MonoBehaviour).IsAssignableFrom(type) || type.IsAbstract)
             {
-                Debug.LogError($"SpawnScript: {typeName} is not a concrete PlayBehaviour.");
+                Debug.LogError($"SpawnScript: {typeName} is not a concrete MonoBehaviour.");
                 return -2;
             }
 
@@ -104,6 +104,40 @@ public static class ScriptHost
         {
             Debug.LogError($"SpawnScript failed: {e}");
             return -3;
+        }
+    }
+
+    /// <summary>
+    /// Loads a host module (for example EpisodeEngine.Editor) into the same load context as EpisodeEngine.Core and
+    /// calls its static Connect(nint nativeApi, nint moduleApi). The module only depends on Core, never the reverse.
+    /// </summary>
+    [UnmanagedCallersOnly]
+    public static int LoadHostModule(IntPtr assemblyPathUtf16, IntPtr typeNameUtf16, IntPtr nativeApi, IntPtr moduleApi)
+    {
+        try
+        {
+            var path = Marshal.PtrToStringUni(assemblyPathUtf16);
+            var typeName = Marshal.PtrToStringUni(typeNameUtf16);
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(typeName) || !File.Exists(path) || moduleApi == IntPtr.Zero)
+            {
+                Debug.LogError("LoadHostModule: invalid arguments or file not found: " + path);
+                return -1;
+            }
+
+            var context = AssemblyLoadContext.GetLoadContext(typeof(ScriptHost).Assembly)
+                ?? throw new InvalidOperationException("The EpisodeEngine.Core load context is unavailable.");
+            var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(path));
+            var type = assembly.GetType(typeName, throwOnError: true)!;
+            var connect = type.GetMethod("Connect", BindingFlags.Public | BindingFlags.Static, null,
+                new[] { typeof(nint), typeof(nint) }, null)
+                ?? throw new MissingMethodException(typeName, "Connect");
+            connect.CreateDelegate<Action<nint, nint>>()(nativeApi, moduleApi);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"LoadHostModule failed: {e}");
+            return -2;
         }
     }
 

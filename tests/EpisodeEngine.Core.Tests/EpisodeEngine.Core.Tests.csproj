@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/EpisodeEngine.Core/EpisodeEngine.Core.csproj" />
+    <ProjectReference Include="../../src/EpisodeEngine.Editor/EpisodeEngine.Editor.csproj" />
   </ItemGroup>
 </Project>

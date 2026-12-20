@@ -18,5 +18,28 @@ FetchContent_Declare(
   GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(SDL3)
 
+FetchContent_Declare(
+  imgui
+  GIT_REPOSITORY https://github.com/ocornut/imgui.git
+  GIT_TAG docking
+  GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(imgui)
+
+add_library(EpisodeImGui STATIC
+  "${imgui_SOURCE_DIR}/imgui.cpp"
+  "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+  "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+  "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+  "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+  "${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp")
+target_include_directories(EpisodeImGui PUBLIC
+  "${imgui_SOURCE_DIR}"
+  "${imgui_SOURCE_DIR}/backends")
+target_link_libraries(EpisodeImGui PUBLIC SDL3::SDL3)
+if(NOT EMSCRIPTEN)
+  find_package(OpenGL REQUIRED)
+  target_link_libraries(EpisodeImGui PUBLIC OpenGL::GL)
+endif()
+
 add_subdirectory(engine)
 add_subdirectory(apps/sandbox)

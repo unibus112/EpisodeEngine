@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "EditorImgui.hpp"
 #include "episode/DotNetHost.hpp"
 #include "episode/NativeScene.hpp"
 #ifdef __EMSCRIPTEN__
@@ -161,6 +162,8 @@ struct App {
     SDL_GLContext context = nullptr;
     episode::DotNetHost host;
     BirpRenderer renderer;
+    episode::EditorImgui imgui;
+    episode::EditorModuleApi editor;
     bool running = true;
     Uint64 lastNs = 0;
     int frame = 0, maxFrames = 0;
@@ -168,8 +171,11 @@ struct App {
 };
 
 void Shutdown(App& app) {
+    if (app.editor.shutdown) app.editor.shutdown();
+    app.editor = {};
     app.host.EndPlay();
     app.host.Shutdown();
+    app.imgui.Shutdown();
     app.renderer.Shutdown();
     if (app.context) SDL_GL_DestroyContext(app.context);
     if (app.window) SDL_DestroyWindow(app.window);
@@ -180,6 +186,7 @@ void Frame(void* data) {
     auto& app = *static_cast<App*>(data);
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        app.imgui.ProcessEvent(event);
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             app.running = false;
     }
@@ -193,6 +200,7 @@ void Frame(void* data) {
         int width = 0, height = 0;
         if (SDL_GetWindowSizeInPixels(app.window, &width, &height) && width > 0 && height > 0) {
             app.renderer.Render(width, height, app.angle);
+            app.imgui.Draw(app.editor);
             SDL_GL_SwapWindow(app.window);
         }
         if (app.maxFrames > 0 && ++app.frame >= app.maxFrames) app.running = false;
@@ -203,9 +211,13 @@ void Frame(void* data) {
 }
 
 #ifndef __EMSCRIPTEN__
-int StartPlay(episode::DotNetHost& host, const std::vector<std::string>& args) {
+std::filesystem::path ManagedDir() {
     const char* base = SDL_GetBasePath();
-    if (!host.Initialize(std::filesystem::path(base ? base : "") / "managed")) {
+    return std::filesystem::path(base ? base : "") / "managed";
+}
+
+int StartPlay(episode::DotNetHost& host, const std::vector<std::string>& args) {
+    if (!host.Initialize(ManagedDir())) {
         SDL_Log("Host init failed: %s", host.LastError().c_str());
         return 2;
     }
@@ -226,11 +238,13 @@ int StartPlay(episode::DotNetHost& host, const std::vector<std::string>& args) {
 int main(int argc, char** argv) {
     bool headless = false;
     int frames = 0;
+    std::string editorScripts;
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--headless") headless = true;
         else if (arg == "--frames" && i + 1 < argc) frames = std::atoi(argv[++i]);
+        else if (arg == "--editor-scripts" && i + 1 < argc) editorScripts = argv[++i];
         else args.push_back(arg);
     }
 #ifndef __EMSCRIPTEN__
@@ -264,10 +278,21 @@ int main(int argc, char** argv) {
     if (app.window) app.context = SDL_GL_CreateContext(app.window);
     if (!app.context) { SDL_Log("Window/GL context: %s", SDL_GetError()); Shutdown(app); return 1; }
     if (!app.renderer.Initialize()) { SDL_Log("BiRP initialization failed"); Shutdown(app); return 5; }
+    if (!app.imgui.Initialize(app.window, app.context)) { SDL_Log("Dear ImGui initialization failed"); Shutdown(app); return 6; }
 #ifndef __EMSCRIPTEN__
     if (const int result = StartPlay(app.host, args); result && !args.empty()) {
         Shutdown(app);
         return result;
+    }
+    if (app.host.IsReady()) {
+        if (!app.host.LoadHostModule(ManagedDir() / "EpisodeEngine.Editor.dll", L"EpisodeEngine.Editor.EditorHost",
+                                     &episode::kImGuiApi, &app.editor)) {
+            SDL_Log("Managed editor unavailable; gameplay continues");
+        } else if (!editorScripts.empty()) {
+            const auto path = std::filesystem::absolute(std::filesystem::path(editorScripts)).wstring();
+            if (!app.editor.loadScripts || app.editor.loadScripts(path.c_str()) != 0)
+                SDL_Log("Editor script load failed: %s", editorScripts.c_str());
+        }
     }
 #endif
     app.lastNs = SDL_GetTicksNS();

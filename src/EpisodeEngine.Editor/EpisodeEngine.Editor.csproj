@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>EpisodeEngine.Editor</AssemblyName>
+    <RootNamespace>EpisodeEngine.Editor</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../EpisodeEngine.Core/EpisodeEngine.Core.csproj" />
+    <InternalsVisibleTo Include="EpisodeEngine.Core.Tests" />
+  </ItemGroup>
+</Project>

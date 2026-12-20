@@ -101,11 +101,11 @@ public sealed class GameObject : Object
 
     internal Component[] ComponentsSnapshot() => _components.ToArray();
 
-    internal List<PlayBehaviour> GetPlayBehaviours()
+    internal List<MonoBehaviour> GetPlayBehaviours()
     {
-        var result = new List<PlayBehaviour>();
+        var result = new List<MonoBehaviour>();
         foreach (var c in _components)
-            if (c is PlayBehaviour pb) result.Add(pb);
+            if (c is MonoBehaviour mb) result.Add(mb);
         return result;
     }
 

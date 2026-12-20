@@ -18,6 +18,9 @@ public static class EpisodeRuntime
 
     internal static void Register(GameObject go) => s_objects.Add(go);
 
+    /// <summary>Snapshot of every live GameObject, including inactive ones. Used by editor tooling.</summary>
+    public static GameObject[] GetSceneObjects() => s_objects.FindAll(static go => !go.IsDestroyed).ToArray();
+
     public static void BeginPlay()
     {
         if (IsPlaying) return;

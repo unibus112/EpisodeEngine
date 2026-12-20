@@ -141,6 +141,7 @@ bool DotNetHost::Initialize(const std::filesystem::path& managedDir) {
     if (!Resolve(load, assemblyPath, "Initialize", m_initialize, m_error) ||
         !Resolve(load, assemblyPath, "LoadScripts", m_loadScripts, m_error) ||
         !Resolve(load, assemblyPath, "SpawnScript", m_spawnScript, m_error) ||
+        !Resolve(load, assemblyPath, "LoadHostModule", m_loadHostModule, m_error) ||
         !Resolve(load, assemblyPath, "BeginPlay", m_beginPlay, m_error) ||
         !Resolve(load, assemblyPath, "Tick", m_tick, m_error) ||
         !Resolve(load, assemblyPath, "EndPlay", m_endPlay, m_error) ||
@@ -175,6 +176,12 @@ bool DotNetHost::LoadScripts(const std::filesystem::path& scriptsDll) {
 bool DotNetHost::SpawnScript(const std::wstring& typeName) {
     if (!m_ready) return false;
     return m_spawnScript(typeName.c_str()) >= 0;
+}
+
+bool DotNetHost::LoadHostModule(const std::filesystem::path& assembly, const wchar_t* typeName,
+                                const void* nativeApi, void* moduleApi) {
+    if (!m_ready || !m_loadHostModule) return false;
+    return m_loadHostModule(assembly.wstring().c_str(), typeName, nativeApi, moduleApi) == 0;
 }
 
 void DotNetHost::BeginPlay() {
